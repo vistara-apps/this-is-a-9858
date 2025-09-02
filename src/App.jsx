@@ -6,8 +6,13 @@ import Messages from './components/Messages'
 import CreateGig from './components/CreateGig'
 import CreateProject from './components/CreateProject'
 import UserProfile from './components/UserProfile'
+import { useAuth } from './hooks/useAuth'
+import { useApp } from './context/AppContext'
 
 function App() {
+  const { user } = useAuth();
+  const { unreadNotificationsCount } = useApp();
+  
   const [activeTab, setActiveTab] = useState('gigs')
   const [showCreateGig, setShowCreateGig] = useState(false)
   const [showCreateProject, setShowCreateProject] = useState(false)
@@ -32,6 +37,8 @@ function App() {
         activeTab={activeTab} 
         setActiveTab={setActiveTab}
         onShowProfile={() => setShowProfile(true)}
+        user={user}
+        unreadCount={unreadNotificationsCount}
       >
         {renderContent()}
       </AppShell>
@@ -45,10 +52,14 @@ function App() {
       )}
 
       {showProfile && (
-        <UserProfile onClose={() => setShowProfile(false)} />
+        <UserProfile 
+          user={user} 
+          onClose={() => setShowProfile(false)} 
+        />
       )}
     </div>
   )
 }
 
 export default App
+
