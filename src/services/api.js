@@ -1,109 +1,31 @@
 /**
- * Base API client for making requests to various services
- * Handles common functionality like error handling, authentication, and request formatting
+ * API client
+ * Handles HTTP requests to the API
  */
-
-// Default API request timeout in milliseconds
-const DEFAULT_TIMEOUT = 30000;
-
-/**
- * Creates a fetch request with timeout
- * @param {string} url - The URL to fetch
- * @param {Object} options - Fetch options
- * @param {number} timeout - Timeout in milliseconds
- * @returns {Promise} - Promise that resolves to the fetch response
- */
-const fetchWithTimeout = (url, options, timeout = DEFAULT_TIMEOUT) => {
-  return Promise.race([
-    fetch(url, options),
-    new Promise((_, reject) => 
-      setTimeout(() => reject(new Error('Request timeout')), timeout)
-    )
-  ]);
-};
-
-/**
- * Base API client class
- */
-class ApiClient {
+const api = {
   /**
-   * Create a new API client
-   * @param {string} baseUrl - Base URL for API requests
-   * @param {Object} defaultHeaders - Default headers to include with all requests
+   * Base URL for API requests
    */
-  constructor(baseUrl, defaultHeaders = {}) {
-    this.baseUrl = baseUrl;
-    this.defaultHeaders = {
-      'Content-Type': 'application/json',
-      ...defaultHeaders
-    };
-  }
+  baseUrl: import.meta.env.VITE_API_URL || 'https://api.example.com',
 
   /**
-   * Set authentication token for requests
+   * Default headers for API requests
+   */
+  defaultHeaders: {
+    'Content-Type': 'application/json'
+  },
+
+  /**
+   * Get authentication headers
    * @param {string} token - Authentication token
+   * @returns {Object} - Headers object with authentication
    */
-  setAuthToken(token) {
-    if (token) {
-      this.defaultHeaders['Authorization'] = `Bearer ${token}`;
-    } else {
-      delete this.defaultHeaders['Authorization'];
-    }
-  }
-
-  /**
-   * Make a request to the API
-   * @param {string} endpoint - API endpoint
-   * @param {Object} options - Request options
-   * @returns {Promise} - Promise that resolves to the response data
-   */
-  async request(endpoint, options = {}) {
-    const url = `${this.baseUrl}${endpoint}`;
-    const headers = { ...this.defaultHeaders, ...options.headers };
-    
-    const fetchOptions = {
-      method: options.method || 'GET',
-      headers,
-      ...options
+  getAuthHeaders: (token) => {
+    return {
+      ...api.defaultHeaders,
+      'Authorization': `Bearer ${token}`
     };
-
-    // Add body if present
-    if (options.body) {
-      fetchOptions.body = JSON.stringify(options.body);
-    }
-
-    try {
-      const response = await fetchWithTimeout(url, fetchOptions);
-      
-      // Handle non-2xx responses
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw {
-          status: response.status,
-          statusText: response.statusText,
-          data: errorData
-        };
-      }
-      
-      // Parse JSON response if content exists
-      const contentType = response.headers.get('content-type');
-      if (contentType && contentType.includes('application/json')) {
-        return await response.json();
-      }
-      
-      return await response.text();
-    } catch (error) {
-      // Enhance error with additional context
-      const enhancedError = {
-        message: error.message || 'Unknown error occurred',
-        endpoint,
-        ...error
-      };
-      
-      console.error('API request failed:', enhancedError);
-      throw enhancedError;
-    }
-  }
+  },
 
   /**
    * Make a GET request
@@ -111,54 +33,103 @@ class ApiClient {
    * @param {Object} options - Request options
    * @returns {Promise} - Promise that resolves to the response data
    */
-  get(endpoint, options = {}) {
-    return this.request(endpoint, { ...options, method: 'GET' });
-  }
+  get: async (endpoint, options = {}) => {
+    const { headers = {}, params = {}, token } = options;
+    
+    // Build URL with query parameters
+    const url = new URL(`${api.baseUrl}${endpoint}`);
+    Object.keys(params).forEach(key => {
+      url.searchParams.append(key, params[key]);
+    });
+    
+    // Make request
+    const response = await fetch(url.toString(), {
+      method: 'GET',
+      headers: token ? api.getAuthHeaders(token) : { ...api.defaultHeaders, ...headers }
+    });
+    
+    // Handle response
+    if (!response.ok) {
+      throw new Error(`API error: ${response.status} ${response.statusText}`);
+    }
+    
+    return await response.json();
+  },
 
   /**
    * Make a POST request
    * @param {string} endpoint - API endpoint
-   * @param {Object} data - Request body data
+   * @param {Object} data - Request data
    * @param {Object} options - Request options
    * @returns {Promise} - Promise that resolves to the response data
    */
-  post(endpoint, data, options = {}) {
-    return this.request(endpoint, { 
-      ...options, 
+  post: async (endpoint, data, options = {}) => {
+    const { headers = {}, token } = options;
+    
+    // Make request
+    const response = await fetch(`${api.baseUrl}${endpoint}`, {
       method: 'POST',
-      body: data
+      headers: token ? api.getAuthHeaders(token) : { ...api.defaultHeaders, ...headers },
+      body: JSON.stringify(data)
     });
-  }
+    
+    // Handle response
+    if (!response.ok) {
+      throw new Error(`API error: ${response.status} ${response.statusText}`);
+    }
+    
+    return await response.json();
+  },
 
   /**
    * Make a PUT request
    * @param {string} endpoint - API endpoint
-   * @param {Object} data - Request body data
+   * @param {Object} data - Request data
    * @param {Object} options - Request options
    * @returns {Promise} - Promise that resolves to the response data
    */
-  put(endpoint, data, options = {}) {
-    return this.request(endpoint, { 
-      ...options, 
+  put: async (endpoint, data, options = {}) => {
+    const { headers = {}, token } = options;
+    
+    // Make request
+    const response = await fetch(`${api.baseUrl}${endpoint}`, {
       method: 'PUT',
-      body: data
+      headers: token ? api.getAuthHeaders(token) : { ...api.defaultHeaders, ...headers },
+      body: JSON.stringify(data)
     });
-  }
+    
+    // Handle response
+    if (!response.ok) {
+      throw new Error(`API error: ${response.status} ${response.statusText}`);
+    }
+    
+    return await response.json();
+  },
 
   /**
    * Make a PATCH request
    * @param {string} endpoint - API endpoint
-   * @param {Object} data - Request body data
+   * @param {Object} data - Request data
    * @param {Object} options - Request options
    * @returns {Promise} - Promise that resolves to the response data
    */
-  patch(endpoint, data, options = {}) {
-    return this.request(endpoint, { 
-      ...options, 
+  patch: async (endpoint, data, options = {}) => {
+    const { headers = {}, token } = options;
+    
+    // Make request
+    const response = await fetch(`${api.baseUrl}${endpoint}`, {
       method: 'PATCH',
-      body: data
+      headers: token ? api.getAuthHeaders(token) : { ...api.defaultHeaders, ...headers },
+      body: JSON.stringify(data)
     });
-  }
+    
+    // Handle response
+    if (!response.ok) {
+      throw new Error(`API error: ${response.status} ${response.statusText}`);
+    }
+    
+    return await response.json();
+  },
 
   /**
    * Make a DELETE request
@@ -166,10 +137,23 @@ class ApiClient {
    * @param {Object} options - Request options
    * @returns {Promise} - Promise that resolves to the response data
    */
-  delete(endpoint, options = {}) {
-    return this.request(endpoint, { ...options, method: 'DELETE' });
+  delete: async (endpoint, options = {}) => {
+    const { headers = {}, token } = options;
+    
+    // Make request
+    const response = await fetch(`${api.baseUrl}${endpoint}`, {
+      method: 'DELETE',
+      headers: token ? api.getAuthHeaders(token) : { ...api.defaultHeaders, ...headers }
+    });
+    
+    // Handle response
+    if (!response.ok) {
+      throw new Error(`API error: ${response.status} ${response.statusText}`);
+    }
+    
+    return await response.json();
   }
-}
+};
 
-export default ApiClient;
+export default api;
 
