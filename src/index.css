@@ -1,0 +1,24 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --color-primary: hsl(220 89% 71%);
+  --color-accent: hsl(190 80% 55%);
+  --color-bg: hsl(230 10% 95%);
+  --color-surface: hsl(0 0% 100%);
+  --color-text-primary: hsl(220 15% 25%);
+  --color-text-secondary: hsl(220 10% 45%);
+}
+
+body {
+  background: linear-gradient(135deg, #1e1b4b 0%, #312e81 50%, #1e40af 100%);
+  min-height: 100vh;
+  font-family: system-ui, -apple-system, sans-serif;
+}
+
+.glass {
+  background: rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
